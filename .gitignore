@@ -1,0 +1,19 @@
+# Maven build output
+target/
+
+# Environment files (DO NOT COMMIT)
+.env
+.env.*
+application-prod.yml
+
+# IDE files
+.idea/
+.vscode/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
