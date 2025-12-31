@@ -9,15 +9,25 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "projects")
+@Table(name = "projects",   uniqueConstraints = {
+        @UniqueConstraint(columnNames = "project_name"),
+        @UniqueConstraint(columnNames = "company_name")
+})
 public class Project extends BaseEntity {
 
-    @Column(nullable = false)
+    @Column(name = "project_name", nullable = false)
     private String projectName;
 
+    @Column(name = "company_name", nullable = false)
+    private String companyName;
+
+
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    private String password;
     @Column(nullable = false, unique = true)
     private String tenantId;
 
-    @ManyToOne
-    private User owner;
+
 }

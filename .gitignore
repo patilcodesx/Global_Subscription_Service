@@ -16,4 +16,5 @@ application-prod.yml
 # OS files
 .DS_Store
 Thumbs.db
-
+# Ignore application config
+src/main/resources/application.properties

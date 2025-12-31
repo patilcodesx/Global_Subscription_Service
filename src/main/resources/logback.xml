@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="false">
+
+    <!-- ===================== -->
+    <!--  ABSOLUTE LOG PATH    -->
+    <!-- ===================== -->
+    <property name="LOG_PATH" value="C:/logs"/>
+    <property name="APP_NAME" value="shopcardd"/>
+
+    <!-- ===================== -->
+    <!--  CONSOLE APPENDER     -->
+    <!-- ===================== -->
+    <appender name="CONSOLE"
+              class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>
+                %d{HH:mm:ss} %-5level [%thread] %logger{36} - %msg%n
+            </pattern>
+        </encoder>
+    </appender>
+
+    <!-- ===================== -->
+    <!--  FILE APPENDER        -->
+    <!-- ===================== -->
+    <appender name="FILE"
+              class="ch.qos.logback.core.rolling.RollingFileAppender">
+
+        <!-- Current log file -->
+        <file>${LOG_PATH}/${APP_NAME}-application.log</file>
+
+        <!-- Daily rolling policy -->
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>
+                ${LOG_PATH}/${APP_NAME}-%d{yyyy-MM-dd}.log
+            </fileNamePattern>
+
+            <!-- Keep last 30 days -->
+            <maxHistory>30</maxHistory>
+
+            <!-- Optional total size cap -->
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+
+        <encoder>
+            <pattern>
+                %d{yyyy-MM-dd HH:mm:ss} %-5level [%thread] %logger{36} - %msg%n
+            </pattern>
+        </encoder>
+    </appender>
+
+    <!-- ===================== -->
+    <!--  ROOT LOGGER          -->
+    <!-- ===================== -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+    <!-- ===================== -->
+    <!--  PROJECT PACKAGE LOG  -->
+    <!-- ===================== -->
+    <logger name="com.subscriptionBilling.shopcardd"
+            level="DEBUG"
+            additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </logger>
+
+</configuration>
