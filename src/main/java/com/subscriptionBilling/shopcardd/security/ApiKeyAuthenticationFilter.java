@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
@@ -24,10 +25,20 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private final ApiKeyRepository apiKeyRepository;
 
+    private final PasswordEncoder passwordEncoder;
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().startsWith("/register/project");
+
+        String path = request.getRequestURI();
+
+        return path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs")
+                || path.equals("/swagger-ui.html")
+                || path.startsWith("/register/projects")
+                || path.startsWith("/api-keys/rotate");
     }
+
 
     @Override
     protected void doFilterInternal(
@@ -45,8 +56,15 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
         String apiKeyValue = authHeader.substring(7);
 
-        ApiKey apiKey = apiKeyRepository
-                .findByKeyAndActiveTrue(apiKeyValue)
+        ApiKey apiKey = apiKeyRepository.findByActiveTrue()
+                .stream()
+                .filter(k ->
+                        passwordEncoder.matches(
+                                apiKeyValue,
+                                k.getKeyHash()
+                        )
+                )
+                .findFirst()
                 .orElse(null);
 
         if (apiKey == null) {

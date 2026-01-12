@@ -1,5 +1,7 @@
 package com.subscriptionBilling.shopcardd.tenant;
 
+import com.subscriptionBilling.shopcardd.Model.core.Project;
+
 public class RequestContext {
 
     private static final ThreadLocal<Long> PROJECT_ID = new ThreadLocal<>();
@@ -15,4 +17,5 @@ public class RequestContext {
     public static void clear() {
         PROJECT_ID.remove();
     }
+
 }

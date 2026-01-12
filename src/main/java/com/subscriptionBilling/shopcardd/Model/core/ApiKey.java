@@ -13,8 +13,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "api_keys")
 public class ApiKey extends BaseEntity {
-    @Column(name ="api_key" ,nullable = false, unique = true)
-    private String key;
+    @Column(name ="api_key_hash" ,nullable = false, unique = true)
+    private String keyHash;
 
     private boolean active;
 
