@@ -16,6 +16,8 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         boolean existsByEmail(String email);
 
     Optional<Project> findByEmail(String email);
-    }
+
+    Optional<Project> findByTenantId(String tenantId);
+}
 
 
