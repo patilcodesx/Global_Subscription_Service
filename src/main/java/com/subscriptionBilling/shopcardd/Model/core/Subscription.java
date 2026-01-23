@@ -1,32 +1,45 @@
 package com.subscriptionBilling.shopcardd.Model.core;
 
 import com.subscriptionBilling.shopcardd.Model.base.BaseEntity;
-import com.subscriptionBilling.shopcardd.Model.core.Plan;
-import com.subscriptionBilling.shopcardd.Model.core.Project;
-import jakarta.persistence.Entity;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
+import com.subscriptionBilling.shopcardd.Model.enums.SubscriptionStatus;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
+@Entity
+@Table(
+        name = "subscriptions",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_active_subscription_per_plan_customer",
+                        columnNames = {"project_id", "plan_id", "customer_id", "status"}
+                )
+        }
+)
 @Getter
 @Setter
-@Entity
-@Table(name = "subscriptions")
 public class Subscription extends BaseEntity {
 
-    @OneToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "plan_id", nullable = false)
     private Plan plan;
 
-    private LocalDate startDate;
+    @Column(name = "customer_id", nullable = false)
+    private Long customerId;
 
-    private LocalDate endDate;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private SubscriptionStatus status;
 
-    private String status; // ACTIVE, CANCELLED
+    @Column(name = "start_date", nullable = false)
+    private LocalDateTime startDate;
+
+    @Column(name = "end_date", nullable = false)
+    private LocalDateTime endDate;
 }

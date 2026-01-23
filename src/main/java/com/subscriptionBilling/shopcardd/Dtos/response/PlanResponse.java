@@ -14,5 +14,8 @@ public class PlanResponse {
     private String name;
     private BigDecimal price;
     private BillingCycle billingCycle;
-    private Boolean active;
+    private Integer version;
+    private String displayName;
+    private String description;
+    private java.util.List<PlanFeatureResponse> features;
 }

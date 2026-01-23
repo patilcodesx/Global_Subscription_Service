@@ -14,8 +14,8 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     /**
-     * 1️⃣ Handles DTO validation errors
-     * Example: @NotBlank, @Email, @Size failures
+     * 1️⃣ DTO validation errors
+     * Example: @NotNull, @NotBlank, @Size, etc.
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidationErrors(
@@ -29,47 +29,82 @@ public class GlobalExceptionHandler {
                         errors.put(error.getField(), error.getDefaultMessage())
                 );
 
-        return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(errors);
     }
 
     /**
-     * 2️⃣ Handles business validation errors
-     * Example: company name already exists, project name already exists
+     * 2️⃣ Business validation errors
+     * Example: Plan not active, FREE_TRIAL price mismatch, invalid input
      */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> handleIllegalArgumentException(
-            IllegalArgumentException ex) {
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<Map<String, String>> handleBadRequest(
+            BadRequestException ex) {
 
-        Map<String, String> error = new HashMap<>();
-        error.put("error", ex.getMessage());
-
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", ex.getMessage()));
     }
 
     /**
-     * 3️⃣ Handles database unique constraint violations
-     * Example: duplicate companyName / projectName at DB level
+     * 3️⃣ Resource not found errors
+     * Example: Subscription not found, Plan not found
+     */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNotFound(
+            ResourceNotFoundException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
+    /**
+     * 4️⃣ Conflict errors
+     * Example: Duplicate active subscription, duplicate active plan
+     */
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, String>> handleConflict(
+            ConflictException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
+    /**
+     * 5️⃣ Database constraint violations
+     * Example: unique constraint, foreign key constraint
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(
             DataIntegrityViolationException ex) {
 
-        Map<String, String> error = new HashMap<>();
-        error.put("error", "Duplicate value detected. Resource already exists.");
-
-        return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error",
+                        "Duplicate value detected. Resource already exists."
+                ));
     }
 
     /**
-     * 4️⃣ Handles any unhandled exception (fallback)
+     * 6️⃣ Fallback handler (REAL system failures only)
+     * Example: NullPointerException, DB down, config error
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGenericException(
             Exception ex) {
 
-        Map<String, String> error = new HashMap<>();
-        error.put("error", "Something went wrong. Please try again later.");
+        // 🔥 IMPORTANT: log this exception in real production
+        ex.printStackTrace();
 
-        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of(
+                        "error",
+                        "Something went wrong. Please try again later."
+                ));
     }
 }

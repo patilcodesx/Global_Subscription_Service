@@ -1,19 +1,19 @@
 package com.subscriptionBilling.shopcardd.Service;
 
 import com.subscriptionBilling.shopcardd.Dtos.request.CreatePlanRequest;
-import com.subscriptionBilling.shopcardd.Dtos.request.UpdatePlanRequest;
+import com.subscriptionBilling.shopcardd.Dtos.request.PlanDisplayUpdateRequest;
+import com.subscriptionBilling.shopcardd.Dtos.request.PlanVersionUpdateRequest;
 import com.subscriptionBilling.shopcardd.Dtos.response.PlanResponse;
 
-import javax.naming.ConfigurationException;
 import java.util.List;
 
 public interface PlanService {
 
-    PlanResponse createPlan(CreatePlanRequest request) throws ConfigurationException;
+    PlanResponse createPlan(CreatePlanRequest request);
 
-    List<PlanResponse> getAllActivePlans();
+    PlanResponse updatePlanDisplay(Long planId, PlanDisplayUpdateRequest request);
 
-    PlanResponse updatePlan(Long planId, UpdatePlanRequest request);
+    PlanResponse createNewVersion(Long planId, PlanVersionUpdateRequest request);
 
-    void deactivatePlan(Long planId);
+    List<PlanResponse> getAllPlans();
 }

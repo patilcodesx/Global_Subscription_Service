@@ -1,38 +1,41 @@
 package com.subscriptionBilling.shopcardd.Model.core;
 
 import com.subscriptionBilling.shopcardd.Model.base.BaseEntity;
-import com.subscriptionBilling.shopcardd.Model.enums.BillingCycle;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.math.BigDecimal;
 @Getter
 @Setter
 @Entity
-@Table(name = "plans", uniqueConstraints = {
-        @UniqueConstraint(
-                name = "uk_project_plan_active",
-                columnNames = {"project_id", "name", "active"}
-        )
-})
+@Table(
+        name = "plans",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_project_plan_name",
+                        columnNames = {"project_id", "name"}
+                )
+        }
+)
 public class Plan extends BaseEntity {
 
     @Column(nullable = false)
-    private String name;
+    private String name;           // internal key (power_plus)
 
     @Column(nullable = false)
-    private BigDecimal price;
+    private String displayName;    // UI name
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private BillingCycle billingCycle;
+    @Column(length = 500)
+    private String description;
 
-    @Column(nullable = false)
-    private Boolean active = true;
-
-    // 🔑 Tenant mapping (DB level)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
+
+    @Column(nullable = false)
+    private Boolean active;
+
+    @Column(nullable = false)
+    private Boolean latest;
+
 }

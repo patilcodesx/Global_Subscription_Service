@@ -9,16 +9,9 @@ import java.util.Optional;
 
 public interface PlanRepository extends JpaRepository<Plan, Long> {
 
-    // Get all ACTIVE plans for a tenant
-    List<Plan> findByProjectAndActiveTrue(Project project);
+    boolean existsByProjectAndName(Project project, String name);
 
-    //  Get ACTIVE plan by ID for a tenant
-    Optional<Plan> findByIdAndProjectAndActiveTrue(Long id, Project project);
-
-    //  Check plan name uniqueness inside tenant
-    boolean existsByProjectAndNameAndActive(Project project, String name,Boolean active);
-
-
-    // Used while deactivating or fetching old plans
     Optional<Plan> findByIdAndProject(Long id, Project project);
+
+    List<Plan> findByProject(Project project);
 }
