@@ -11,26 +11,17 @@ import java.util.Optional;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, Long> {
 
-    // 🔹 Check if active subscription already exists
-    boolean existsByProjectAndPlanAndCustomerIdAndStatusIn(
+    boolean existsByProjectAndPlanAndExternalUserIdAndStatus(
             Project project,
             Plan plan,
-            Long customerId,
-            List<SubscriptionStatus> statuses
-    );
-
-
-    // 🔹 Get active subscription for customer + plan
-    Optional<Subscription> findByProjectAndPlanAndCustomerIdAndStatus(
-            Project project,
-            Plan plan,
-            Long customerId,
+            String externalUserId,
             SubscriptionStatus status
     );
 
-    // 🔹 Get all subscriptions of a customer
-    List<Subscription> findByProjectAndCustomerId(
-            Project project,
-            Long customerId
-    );
+
+        Optional<Subscription> findByIdAndProject(Long id, Project project);
+
+    Optional<Subscription> findByIdAndProjectId(Long id, Long projectId);
+
+
 }

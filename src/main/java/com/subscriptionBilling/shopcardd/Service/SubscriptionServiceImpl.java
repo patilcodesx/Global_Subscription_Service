@@ -1,28 +1,24 @@
 package com.subscriptionBilling.shopcardd.Service;
 
 import com.subscriptionBilling.shopcardd.Dtos.request.CreateSubscriptionRequest;
-import com.subscriptionBilling.shopcardd.Dtos.request.PaymentCallbackRequest;
 import com.subscriptionBilling.shopcardd.Dtos.response.SubscriptionResponse;
 import com.subscriptionBilling.shopcardd.Model.core.Plan;
+import com.subscriptionBilling.shopcardd.Model.core.PlanVersion;
 import com.subscriptionBilling.shopcardd.Model.core.Project;
 import com.subscriptionBilling.shopcardd.Model.core.Subscription;
-import com.subscriptionBilling.shopcardd.Model.enums.BillingCycle;
 import com.subscriptionBilling.shopcardd.Model.enums.SubscriptionStatus;
 import com.subscriptionBilling.shopcardd.Repository.PlanRepository;
+import com.subscriptionBilling.shopcardd.Repository.PlanVersionRepository;
 import com.subscriptionBilling.shopcardd.Repository.ProjectRepository;
 import com.subscriptionBilling.shopcardd.Repository.SubscriptionRepository;
-import com.subscriptionBilling.shopcardd.exception.BadRequestException;
-import com.subscriptionBilling.shopcardd.exception.ConflictException;
-import com.subscriptionBilling.shopcardd.exception.ResourceNotFoundException;
+import com.subscriptionBilling.shopcardd.messaging.dto.PaymentRequestEvent;
+import com.subscriptionBilling.shopcardd.messaging.producer.PaymentEventPublisher;
 import com.subscriptionBilling.shopcardd.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
-
-import static com.subscriptionBilling.shopcardd.Model.enums.BillingCycle.*;
 
 @Service
 @RequiredArgsConstructor
@@ -31,142 +27,141 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
+    private final PlanVersionRepository planVersionRepository;
     private final ProjectRepository projectRepository;
+    private final PaymentEventPublisher paymentEventPublisher;
 
+    // =====================================================
+    // CREATE SUBSCRIPTION
+    // =====================================================
     @Override
     public SubscriptionResponse createSubscription(CreateSubscriptionRequest request) {
 
         Project project = getCurrentProject();
 
-        Plan plan = planRepository.findById(request.getPlanId())
-                .orElseThrow(() -> new BadRequestException("Plan not found"));
+        // 1️⃣ Validate plan
+        Plan plan = planRepository.findByIdAndProject(request.getPlanId(), project)
+                .orElseThrow(() -> new IllegalStateException("PLAN_NOT_FOUND"));
 
-
-        boolean alreadySubscribed =
-                subscriptionRepository.existsByProjectAndPlanAndCustomerIdAndStatusIn(
-                        project,
-                        plan,
-                        request.getCustomerId(),
-                        List.of(
-                                SubscriptionStatus.PENDING,
-                                SubscriptionStatus.ACTIVE
-                        )
-                );
-
-        if (alreadySubscribed) {
-            throw new ConflictException(
-                    "Customer already has a pending or active subscription for this plan"
-            );
+        if (!Boolean.TRUE.equals(plan.getActive())) {
+            throw new IllegalStateException("PLAN_INACTIVE");
         }
 
+        // 2️⃣ Block duplicate ACTIVE subscription
+        boolean alreadyActive =
+                subscriptionRepository.existsByProjectAndPlanAndExternalUserIdAndStatus(
+                        project,
+                        plan,
+                        request.getExternalUserId(),
+                        SubscriptionStatus.ACTIVE
+                );
+
+        if (alreadyActive) {
+            throw new IllegalStateException("SUBSCRIPTION_ALREADY_ACTIVE");
+        }
+
+        // 3️⃣ Get current plan version
+        PlanVersion currentVersion =
+                planVersionRepository.findByPlanAndIsCurrentTrue(plan)
+                        .orElseThrow(() -> new IllegalStateException("PLAN_VERSION_MISSING"));
+
+        // 4️⃣ Create subscription in PENDING
         Subscription subscription = new Subscription();
         subscription.setProject(project);
         subscription.setPlan(plan);
-        subscription.setCustomerId(request.getCustomerId());
-
-        // 🔴 Correct status
+        subscription.setPlanVersion(currentVersion);
+        subscription.setExternalUserId(request.getExternalUserId());
         subscription.setStatus(SubscriptionStatus.PENDING);
-
-        // 🔴 Dates will be set after payment success
-        subscription.setStartDate(null);
-        subscription.setEndDate(null);
+        subscription.setRetryCount(0);
 
         Subscription saved = subscriptionRepository.save(subscription);
 
+        // 5️⃣ Publish PAYMENT REQUEST event (RabbitMQ)
+        PaymentRequestEvent event = new PaymentRequestEvent();
+        event.setSubscriptionId(saved.getId());
+        event.setProjectId(project.getId());
+        event.setPlanId(plan.getId());
+        event.setExternalUserId(request.getExternalUserId());
+        event.setAmount(currentVersion.getPrice());
+        event.setIdempotencyKey("sub_" + saved.getId());
+
+        paymentEventPublisher.publishPaymentRequest(event);
+
+        // 6️⃣ API Response
         return SubscriptionResponse.builder()
-                .id(saved.getId())
-                .customerId(saved.getCustomerId())
-                .planId(saved.getPlan().getId())
+                .subscriptionId(saved.getId())
                 .status(saved.getStatus())
-                .startDate(saved.getStartDate())
-                .endDate(saved.getEndDate())
+                .planId(plan.getId())
+                .planVersion(currentVersion.getVersion())
+                .price(currentVersion.getPrice())
+                .billingCycle(currentVersion.getBillingCycle())
                 .build();
     }
 
-
-
+    // =====================================================
+    // PAYMENT SUCCESS HANDLER
+    // =====================================================
     @Override
-    public void cancelSubscription(Long subscriptionId) {
+    public void handlePaymentSuccess(Long subscriptionId ,Long projectId) {
 
         Project project = getCurrentProject();
 
-        Subscription subscription = subscriptionRepository.findById(subscriptionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Subscription not found"));
+        Subscription subscription =
+                subscriptionRepository.findByIdAndProject(subscriptionId, project)
+                        .orElseThrow(() -> new IllegalStateException("SUBSCRIPTION_NOT_FOUND"));
 
-        // Tenant safety
-        if (!subscription.getProject().getId().equals(project.getId())) {
-            throw new BadRequestException("Subscription does not belong to this tenant");
+        // 🔁 Idempotency guard
+        if (subscription.getStatus() == SubscriptionStatus.ACTIVE ||
+                subscription.getStatus() == SubscriptionStatus.CANCELLED) {
+            return;
         }
 
-        // Status validation
-        if (subscription.getStatus() != SubscriptionStatus.ACTIVE) {
-            throw new BadRequestException(
-                    "Only active subscriptions can be cancelled"
-            );
-        }
-
-        // Cancel
-        subscription.setStatus(SubscriptionStatus.CANCELLED);
-        subscriptionRepository.save(subscription);
-    }
-
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<SubscriptionResponse> getSubscriptionsByCustomer(Long customerId) {
-
-        Project project = getCurrentProject();
-
-        return subscriptionRepository.findByProjectAndCustomerId(project, customerId)
-                .stream()
-                .map(subscription -> SubscriptionResponse.builder()
-                        .id(subscription.getId())
-                        .customerId(subscription.getCustomerId())
-                        .planId(subscription.getPlan().getId())
-                        .status(subscription.getStatus())
-                        .startDate(subscription.getStartDate())
-                        .endDate(subscription.getEndDate())
-                        .build()
-                )
-                .toList();
-    }
-
-    @Override
-    @Transactional
-    public void handlePaymentCallback(PaymentCallbackRequest request) {
-
-        Subscription subscription = subscriptionRepository
-                .findById(request.getSubscriptionId())
-                .orElseThrow(() -> new BadRequestException("Subscription not found"));
-
-        // Safety check
-        if (subscription.getStatus() != SubscriptionStatus.PENDING) {
-            throw new BadRequestException("Subscription is not in pending state");
-        }
-
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setStartedAt(LocalDateTime.now());
+        subscription.setRetryCount(0);
+        subscription.setSuspendedAt(null);
 
         subscriptionRepository.save(subscription);
     }
 
+    // =====================================================
+    // PAYMENT FAILURE HANDLER
+    // =====================================================
+    @Override
+    public void handlePaymentFailure(Long subscriptionId,  Long projectId,Integer attempt) {
 
+        Project project = getCurrentProject();
 
-    // 🔒 Helper
+        Subscription subscription =
+                subscriptionRepository.findByIdAndProject(subscriptionId, project)
+                        .orElseThrow(() -> new IllegalStateException("SUBSCRIPTION_NOT_FOUND"));
+
+        // Already cancelled → ignore
+        if (subscription.getStatus() == SubscriptionStatus.CANCELLED) {
+            return;
+        }
+
+        subscription.setRetryCount(attempt);
+
+        if (attempt < 3) {
+            // Grace period
+            subscription.setStatus(SubscriptionStatus.SUSPENDED);
+            subscription.setSuspendedAt(LocalDateTime.now());
+        } else {
+            // Final failure
+            subscription.setStatus(SubscriptionStatus.CANCELLED);
+            subscription.setCancelledAt(LocalDateTime.now());
+        }
+
+        subscriptionRepository.save(subscription);
+    }
+
+    // =====================================================
+    // HELPER
+    // =====================================================
     private Project getCurrentProject() {
         String tenantId = TenantContext.getTenantId();
         return projectRepository.findByTenantId(tenantId)
-                .orElseThrow(() -> new BadRequestException("Invalid tenant"));
+                .orElseThrow(() -> new IllegalStateException("INVALID_TENANT"));
     }
-    private LocalDateTime calculateEndDate(
-            LocalDateTime startDate,
-            BillingCycle billingCycle
-    ) {
-        return switch (billingCycle) {
-            case MONTHLY -> startDate.plusMonths(1);
-            case QUARTERLY -> startDate.plusMonths(3);
-            case SIX_MONTHS -> startDate.plusMonths(6);
-            case YEARLY -> startDate.plusYears(1);
-            case FREE_TRIAL -> startDate.plusDays(7);
-        };
-    }
-
 }

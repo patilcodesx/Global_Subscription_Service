@@ -1,14 +1,17 @@
 package com.subscriptionBilling.shopcardd.Dtos.request;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 public class CreateSubscriptionRequest {
 
-    @NotNull(message = "Plan id is required")
+    @NotNull(message = "planId is required")
     private Long planId;
 
-    @NotNull(message = "Customer id is required")
-    private Long customerId;
+    @NotBlank(message = "externalUserId is required")
+    private String externalUserId;
 }

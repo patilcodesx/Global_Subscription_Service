@@ -1,24 +1,22 @@
 package com.subscriptionBilling.shopcardd.Dtos.response;
 
+import com.subscriptionBilling.shopcardd.Model.enums.BillingCycle;
 import com.subscriptionBilling.shopcardd.Model.enums.SubscriptionStatus;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 
-import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
-@Data
+@Getter
 @Builder
 public class SubscriptionResponse {
 
-    private Long id;
-
-    private Long customerId;
-
-    private Long planId;
-
+    private Long subscriptionId;
     private SubscriptionStatus status;
 
-    private LocalDateTime startDate;
+    private Long planId;
+    private Integer planVersion;
 
-    private LocalDateTime endDate;
+    private BigDecimal price;
+    private BillingCycle billingCycle;
 }

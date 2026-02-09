@@ -8,18 +8,18 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+@Getter
+@Setter
 @Entity
 @Table(
         name = "subscriptions",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_active_subscription_per_plan_customer",
-                        columnNames = {"project_id", "plan_id", "customer_id", "status"}
+        indexes = {
+                @Index(
+                        name = "idx_project_user",
+                        columnList = "project_id, external_user_id"
                 )
         }
 )
-@Getter
-@Setter
 public class Subscription extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -30,16 +30,21 @@ public class Subscription extends BaseEntity {
     @JoinColumn(name = "plan_id", nullable = false)
     private Plan plan;
 
-    @Column(name = "customer_id", nullable = false)
-    private Long customerId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "plan_version_id", nullable = false)
+    private PlanVersion planVersion;
+
+    @Column(name = "external_user_id", nullable = false)
+    private String externalUserId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SubscriptionStatus status;
 
-    @Column(name = "start_date", nullable = false)
-    private LocalDateTime startDate;
+    @Column(nullable = false)
+    private Integer retryCount = 0;
 
-    @Column(name = "end_date", nullable = false)
-    private LocalDateTime endDate;
+    private LocalDateTime startedAt;
+    private LocalDateTime suspendedAt;
+    private LocalDateTime cancelledAt;
 }

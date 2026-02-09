@@ -85,7 +85,7 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.CONFLICT)
                 .body(Map.of(
                         "error",
-                        "Duplicate value detected. Resource already exists."
+                        "DATABASE_CONSTRAINT_VIOLATION"
                 ));
     }
 
