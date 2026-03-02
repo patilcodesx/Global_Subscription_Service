@@ -30,9 +30,11 @@ public class PlanVersion extends BaseEntity {
     @Column(nullable = false)
     private BigDecimal price;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private BillingCycle billingCycle;
+    @Column(name = "duration_in_days", nullable = false)
+    private Integer durationInDays;
+
+    @Column(name = "is_free_trial", nullable = false)
+    private Boolean freeTrial = false;
 
     @OneToMany(
             mappedBy = "planVersion",

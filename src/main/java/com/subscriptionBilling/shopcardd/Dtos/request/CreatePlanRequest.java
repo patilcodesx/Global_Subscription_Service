@@ -2,10 +2,7 @@ package com.subscriptionBilling.shopcardd.Dtos.request;
 
 import com.subscriptionBilling.shopcardd.Model.enums.BillingCycle;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -25,11 +22,16 @@ public class CreatePlanRequest {
     private String description;
 
     @NotNull(message = "Price is required")
-    @DecimalMin(value = "0.0", inclusive = false, message = "Price must be greater than 0")
+    @PositiveOrZero(message = "Price cannot be negative")
     private BigDecimal price;
 
-    @NotNull(message = "Billing cycle is required")
-    private BillingCycle billingCycle;
+    @NotNull(message = "Duration is required")
+    @jakarta.validation.constraints.Min(value = 1, message = "Minimum 1 day required")
+    @jakarta.validation.constraints.Max(value = 3650, message = "Duration too large")
+    private Integer durationInDays;
+
+    @NotNull
+    private Boolean freeTrial;
 
     @NotEmpty(message = "At least one feature is required")
     private List<@Valid PlanFeatureRequest> features;

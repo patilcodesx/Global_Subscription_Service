@@ -13,7 +13,7 @@ public class PlanResponse {
     private Long id;
     private String name;
     private BigDecimal price;
-    private BillingCycle billingCycle;
+    private Integer durationInDays;
     private Integer version;
     private String displayName;
     private String description;

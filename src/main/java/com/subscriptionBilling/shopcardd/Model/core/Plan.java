@@ -35,7 +35,6 @@ public class Plan extends BaseEntity {
     @Column(nullable = false)
     private Boolean active;
 
-    @Column(nullable = false)
-    private Boolean latest;
+
 
 }

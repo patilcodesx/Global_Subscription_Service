@@ -16,4 +16,7 @@ public interface PlanService {
     PlanResponse createNewVersion(Long planId, PlanVersionUpdateRequest request);
 
     List<PlanResponse> getAllPlans();
+
+    PlanResponse setDefaultVersion(Long planId, Long versionId);
+
 }

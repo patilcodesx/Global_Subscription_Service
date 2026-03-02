@@ -13,4 +13,6 @@ public interface SubscriptionService {
     void handlePaymentSuccess(Long subscriptionId ,Long projectId);
 
     void handlePaymentFailure(Long subscriptionId,  Long projectId,Integer attempt);
+
+    SubscriptionResponse cancelSubscription(Long subscriptionId);
 }

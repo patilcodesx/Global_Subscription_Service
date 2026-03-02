@@ -19,8 +19,14 @@ public class PlanVersionUpdateRequest {
     private BigDecimal price;
 
     @NotNull
-    private BillingCycle billingCycle;
+    @jakarta.validation.constraints.Min(value = 1, message = "Minimum 1 day required")
+    @jakarta.validation.constraints.Max(value = 3650, message = "Duration too large")
+    private Integer durationInDays;
 
     @NotEmpty
     private List<PlanFeatureRequest> features;
+
+    @NotNull
+    public Boolean freeTrial;
+
 }

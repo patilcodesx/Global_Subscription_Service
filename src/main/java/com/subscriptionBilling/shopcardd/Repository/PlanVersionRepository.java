@@ -22,8 +22,10 @@ public interface PlanVersionRepository extends JpaRepository<PlanVersion, Long> 
     @Query("""
     update PlanVersion pv
     set pv.isCurrent = false
-    where pv.plan = :plan and pv.isCurrent = true
-""")
+    where pv.plan = :plan and pv.isCurrent = true""")
     void markAllNonCurrent(@Param("plan") Plan plan);
+
+    Optional<PlanVersion> findByIdAndPlan(Long id, Plan plan);
+
 
 }
