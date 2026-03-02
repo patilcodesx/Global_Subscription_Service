@@ -47,4 +47,7 @@ public class Subscription extends BaseEntity {
     private LocalDateTime startedAt;
     private LocalDateTime suspendedAt;
     private LocalDateTime cancelledAt;
+
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
 }

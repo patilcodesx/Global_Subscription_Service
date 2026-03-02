@@ -18,5 +18,5 @@ public class SubscriptionResponse {
     private Integer planVersion;
 
     private BigDecimal price;
-    private BillingCycle billingCycle;
+    private Integer durationInDays;
 }
