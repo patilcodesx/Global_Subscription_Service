@@ -1,14 +1,17 @@
 package com.subscriptionBilling.shopcardd.Service;
 
+import com.subscriptionBilling.shopcardd.Dtos.response.ApiCredentialsResponse;
 import com.subscriptionBilling.shopcardd.Model.core.ApiKey;
 import com.subscriptionBilling.shopcardd.Model.core.Project;
 import com.subscriptionBilling.shopcardd.Repository.ApiKeyRepository;
+import com.subscriptionBilling.shopcardd.security.crypto.EncryptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -16,33 +19,44 @@ public class ApiKeyService {
 
     private final PasswordEncoder passwordEncoder;
     private final ApiKeyRepository apiKeyRepository;
+    private final EncryptionService encryptionService;
 
 
-    public String createApiKey(Project project) {
+    public ApiCredentialsResponse createApiKey(Project project) {
 
-        log.info("Generating API key for projectId={}", project.getId());
-        String plainApiKey = generateKey();
+        log.info("Generating API credentials for projectId={}", project.getId());
 
-        ApiKey apiKey = new ApiKey();
-        apiKey.setKeyHash(
-                passwordEncoder.encode(plainApiKey));
+        String apiKey = generateApiKey();
+        String appId = generateAppId();
+        String secretKey = generateSecretKey();
 
-        apiKey.setActive(true);
-        apiKey.setProject(project);
+        String encryptedSecretKey =
+                encryptionService.encrypt(secretKey);
 
+        ApiKey apiKeyEntity = new ApiKey();
 
-        ApiKey savedKey = apiKeyRepository.save(apiKey);
+        apiKeyEntity.setKeyHash(passwordEncoder.encode(apiKey));
+        apiKeyEntity.setAppId(appId);
+        apiKeyEntity.setSecretKeyEncrypted(encryptedSecretKey);
+        apiKeyEntity.setActive(true);
+        apiKeyEntity.setProject(project);
 
-        log.info("API key generated successfully for projectId={}", project.getId());
+        apiKeyRepository.save(apiKeyEntity);
 
-        return plainApiKey;
+        ApiCredentialsResponse response = new ApiCredentialsResponse();
 
+        response.setApiKey(apiKey);
+        response.setAppId(appId);
+        response.setSecretKey(secretKey);
+
+        return response;
     }
+
     public String rotateApiKey(Project project) {
 
         log.info("Rotating API key for projectId={}", project.getId());
 
-        // 1. Deactivate old key
+        // deactivate old key
         apiKeyRepository
                 .findByProjectAndActiveTrue(project)
                 .ifPresent(oldKey -> {
@@ -50,25 +64,44 @@ public class ApiKeyService {
                     apiKeyRepository.save(oldKey);
                 });
 
-        // 2. Generate new key
-        String plainApiKey = generateKey();
+        // generate new api key
+        String newApiKey = generateApiKey();
 
         ApiKey newKey = new ApiKey();
+
         newKey.setActive(true);
         newKey.setProject(project);
-        newKey.setKeyHash(passwordEncoder.encode(plainApiKey));
+        newKey.setKeyHash(passwordEncoder.encode(newApiKey));
+
+        // reuse existing appId & secretKey if needed
+        newKey.setAppId("app_" + UUID.randomUUID().toString().substring(0,10));
+
+        String secretKey = generateSecretKey();
+        newKey.setSecretKeyEncrypted(
+                encryptionService.encrypt(secretKey)
+        );
 
         apiKeyRepository.save(newKey);
 
-        log.info("API key rotated successfully for projectId={}", project.getId());
-
-        // ⚠️ RETURN ONLY PLAIN KEY (ONCE)
-        return plainApiKey;
+        return newApiKey;
     }
 
 
-    private String generateKey() {
+    private String generateApiKey() {
         return "sk_" + UUID.randomUUID()
+                .toString()
+                .replace("-", "");
+    }
+
+    private String generateAppId() {
+        return "app_" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 12);
+    }
+
+    private String generateSecretKey() {
+        return "sec_" + UUID.randomUUID()
                 .toString()
                 .replace("-", "");
     }

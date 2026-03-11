@@ -10,4 +10,6 @@ public class ProjectResponse {
     private String projectName;
     private String tenantId;
     private String apiKey;
+    private String appId;
+    private String secretKey;
 }

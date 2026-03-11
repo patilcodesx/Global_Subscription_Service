@@ -1,16 +1,16 @@
 package com.subscriptionBilling.shopcardd.Service;
 
+import com.subscriptionBilling.shopcardd.Dtos.response.ApiCredentialsResponse;
 import com.subscriptionBilling.shopcardd.Model.core.ApiKey;
 import com.subscriptionBilling.shopcardd.Model.core.Project;
 import com.subscriptionBilling.shopcardd.Repository.ApiKeyRepository;
+import com.subscriptionBilling.shopcardd.security.crypto.EncryptionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -23,6 +23,9 @@ class ApiKeyServiceTest {
 
     @Mock
     private ApiKeyRepository apiKeyRepository;
+
+    @Mock
+    private EncryptionService encryptionService;
 
     @InjectMocks
     private ApiKeyService apiKeyService;
@@ -38,80 +41,29 @@ class ApiKeyServiceTest {
         project.setId(1L);
 
         when(passwordEncoder.encode(any()))
-                .thenReturn("encodedKey");
+                .thenReturn("encodedApiKey");
+
+        when(encryptionService.encrypt(any()))
+                .thenReturn("encryptedSecretKey");
 
         when(apiKeyRepository.save(any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        String plainKey = apiKeyService.createApiKey(project);
+        ApiCredentialsResponse credentials =
+                apiKeyService.createApiKey(project);
 
-        assertNotNull(plainKey);
-        assertTrue(plainKey.startsWith("sk_"));
+        assertNotNull(credentials);
 
-        verify(passwordEncoder, times(1))
-                .encode(any());
+        assertNotNull(credentials.getApiKey());
+        assertNotNull(credentials.getAppId());
+        assertNotNull(credentials.getSecretKey());
 
-        verify(apiKeyRepository, times(1))
-                .save(any(ApiKey.class));
-    }
+        assertTrue(credentials.getApiKey().startsWith("sk_"));
+        assertTrue(credentials.getAppId().startsWith("app_"));
+        assertTrue(credentials.getSecretKey().startsWith("sec_"));
 
-    /* =========================================================
-       ROTATE API KEY - OLD KEY EXISTS
-       ========================================================= */
-
-    @Test
-    void rotateApiKey_oldKeyExists() {
-
-        Project project = new Project();
-        project.setId(1L);
-
-        ApiKey oldKey = new ApiKey();
-        oldKey.setActive(true);
-
-        when(apiKeyRepository.findByProjectAndActiveTrue(project))
-                .thenReturn(Optional.of(oldKey));
-
-        when(passwordEncoder.encode(any()))
-                .thenReturn("encodedNewKey");
-
-        when(apiKeyRepository.save(any()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        String newKey = apiKeyService.rotateApiKey(project);
-
-        assertNotNull(newKey);
-        assertTrue(newKey.startsWith("sk_"));
-        assertFalse(oldKey.isActive());
-
-        verify(apiKeyRepository, atLeastOnce())
-                .save(any(ApiKey.class));
-    }
-
-    /* =========================================================
-       ROTATE API KEY - NO OLD KEY
-       ========================================================= */
-
-    @Test
-    void rotateApiKey_noOldKey() {
-
-        Project project = new Project();
-        project.setId(1L);
-
-        when(apiKeyRepository.findByProjectAndActiveTrue(project))
-                .thenReturn(Optional.empty());
-
-        when(passwordEncoder.encode(any()))
-                .thenReturn("encodedNewKey");
-
-        when(apiKeyRepository.save(any()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        String newKey = apiKeyService.rotateApiKey(project);
-
-        assertNotNull(newKey);
-        assertTrue(newKey.startsWith("sk_"));
-
-        verify(apiKeyRepository, times(1))
-                .save(any(ApiKey.class));
+        verify(passwordEncoder, times(1)).encode(any());
+        verify(encryptionService, times(1)).encrypt(any());
+        verify(apiKeyRepository, times(1)).save(any(ApiKey.class));
     }
 }

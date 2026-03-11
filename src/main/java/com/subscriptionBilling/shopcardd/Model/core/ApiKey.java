@@ -1,10 +1,7 @@
 package com.subscriptionBilling.shopcardd.Model.core;
 
 import com.subscriptionBilling.shopcardd.Model.base.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,8 +10,18 @@ import lombok.Setter;
 @Entity
 @Table(name = "api_keys")
 public class ApiKey extends BaseEntity {
-    @Column(name ="api_key_hash" ,nullable = false, unique = true)
+
+    // Public identifier sent in request headers
+    @Column(name = "app_id", nullable = false, unique = true)
+    private String appId;
+
+    // Hashed API key (Bearer token)
+    @Column(name ="api_key_hash", nullable = false, unique = true)
     private String keyHash;
+
+    // Encrypted secret key used for HMAC signature validation
+    @Column(name = "secret_key_encrypted", nullable = false)
+    private String secretKeyEncrypted;
 
     private boolean active;
 

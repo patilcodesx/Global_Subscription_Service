@@ -1,9 +1,24 @@
 spring:
+  application:
+    name: shopcardd
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/shopcardd
+    username: root
+    password: Varun@442201
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
   rabbitmq:
     host: localhost
     port: 5672
     username: guest
     password: guest
+
 
 resilience4j:
   circuitbreaker:
@@ -26,6 +41,7 @@ resilience4j:
         permittedNumberOfCallsInHalfOpenState: 3
         automaticTransitionFromOpenToHalfOpenEnabled: true
 
+
 management:
   endpoints:
     web:
@@ -35,3 +51,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+
+security:
+  master-key: shopcardd-super-secret-master-key

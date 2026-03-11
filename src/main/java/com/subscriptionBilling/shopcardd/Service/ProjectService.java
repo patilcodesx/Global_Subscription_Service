@@ -2,6 +2,7 @@ package com.subscriptionBilling.shopcardd.Service;
 
 import com.subscriptionBilling.shopcardd.Dtos.request.CreateProjectRequest;
 import com.subscriptionBilling.shopcardd.Dtos.request.UpdateProjectProfileRequest;
+import com.subscriptionBilling.shopcardd.Dtos.response.ApiCredentialsResponse;
 import com.subscriptionBilling.shopcardd.Dtos.response.ProjectResponse;
 import com.subscriptionBilling.shopcardd.Dtos.response.UpdateProjectProfileResponse;
 import com.subscriptionBilling.shopcardd.Model.core.Project;
@@ -68,14 +69,18 @@ public class ProjectService {
         Project savedProject = projectRepository.save(project);
         log.info("[CREATE_PROJECT] Project saved projectId={}", savedProject.getId());
 
-        String apiKey = apiKeyService.createApiKey(savedProject);
+        ApiCredentialsResponse credentials =
+                apiKeyService.createApiKey(savedProject);
         log.info("[CREATE_PROJECT] API key generated for projectId={}", savedProject.getId());
-
         ProjectResponse response = new ProjectResponse();
+
         response.setProjectId(savedProject.getId());
         response.setProjectName(savedProject.getProjectName());
         response.setTenantId(savedProject.getTenantId());
-        response.setApiKey(apiKey);
+
+        response.setApiKey(credentials.getApiKey());
+        response.setAppId(credentials.getAppId());
+        response.setSecretKey(credentials.getSecretKey());
 
         log.info("[CREATE_PROJECT] Completed successfully projectId={}", savedProject.getId());
 

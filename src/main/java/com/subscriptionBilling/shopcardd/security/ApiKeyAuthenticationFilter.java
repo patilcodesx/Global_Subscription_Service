@@ -1,8 +1,11 @@
-
 package com.subscriptionBilling.shopcardd.security;
 
 import com.subscriptionBilling.shopcardd.Model.core.ApiKey;
 import com.subscriptionBilling.shopcardd.Repository.ApiKeyRepository;
+import com.subscriptionBilling.shopcardd.security.crypto.EncryptionService;
+import com.subscriptionBilling.shopcardd.security.crypto.SignatureService;
+import com.subscriptionBilling.shopcardd.security.wrapper.CachedBodyHttpServletRequest;
+import com.subscriptionBilling.shopcardd.tenant.RequestContext;
 import com.subscriptionBilling.shopcardd.tenant.TenantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,9 +17,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import java.io.IOException;
-import com.subscriptionBilling.shopcardd.tenant.RequestContext;
 
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -24,8 +29,9 @@ import com.subscriptionBilling.shopcardd.tenant.RequestContext;
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private final ApiKeyRepository apiKeyRepository;
-
     private final PasswordEncoder passwordEncoder;
+    private final EncryptionService encryptionService;
+    private final SignatureService signatureService;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -34,12 +40,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
         return path.startsWith("/swagger-ui")
                 || path.startsWith("/v3/api-docs")
-                || path.equals("/swagger-ui.html")
-                || path.startsWith("/webjars/")
-                || path.startsWith("/register/projects")
-                || path.startsWith("/api-keys/rotate");
+                || path.startsWith("/register/projects");
     }
-
 
     @Override
     protected void doFilterInternal(
@@ -48,44 +50,105 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        String authHeader = request.getHeader("Authorization");
-
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            return;
-        }
-
-        String apiKeyValue = authHeader.substring(7);
-
-        ApiKey apiKey = apiKeyRepository.findByActiveTrue()
-                .stream()
-                .filter(k ->
-                        passwordEncoder.matches(
-                                apiKeyValue,
-                                k.getKeyHash()
-                        )
-                )
-                .findFirst()
-                .orElse(null);
-
-        if (apiKey == null) {
-            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            return;
-        }
-
-        String tenantId = apiKey.getProject().getTenantId();
-        Long projectId = apiKey.getProject().getId();
-
-        TenantContext.setTenantId(tenantId);
-        RequestContext.setProjectId(projectId);
-
-        log.info("API KEY OK | tenant={} | projectId={}", tenantId, projectId);
+        CachedBodyHttpServletRequest wrappedRequest =
+                new CachedBodyHttpServletRequest(request);
 
         try {
-            filterChain.doFilter(request, response);
-        } finally {
-            TenantContext.clear();
-            RequestContext.clear();
+
+            String authHeader = wrappedRequest.getHeader("Authorization");
+
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                unauthorized(response, "Missing API key");
+                return;
+            }
+
+            String apiKeyValue = authHeader.substring(7);
+
+            String appId = wrappedRequest.getHeader("X-App-Id");
+            String timestamp = wrappedRequest.getHeader("X-Timestamp");
+            String clientSignature = wrappedRequest.getHeader("X-Signature");
+
+            if (appId == null || timestamp == null || clientSignature == null) {
+                unauthorized(response, "Missing security headers");
+                return;
+            }
+
+            Optional<ApiKey> apiKeyOpt =
+                    apiKeyRepository.findByAppIdAndActiveTrue(appId);
+
+            if (apiKeyOpt.isEmpty()) {
+                unauthorized(response, "Invalid appId");
+                return;
+            }
+
+            ApiKey apiKey = apiKeyOpt.get();
+
+            if (!passwordEncoder.matches(apiKeyValue, apiKey.getKeyHash())) {
+                unauthorized(response, "Invalid API key");
+                return;
+            }
+
+            long requestTime = Long.parseLong(timestamp);
+            long currentTime = Instant.now().getEpochSecond();
+
+            if (Math.abs(currentTime - requestTime) > 300) {
+                unauthorized(response, "Timestamp expired");
+                return;
+            }
+
+            String secretKey =
+                    encryptionService.decrypt(apiKey.getSecretKeyEncrypted());
+
+            String body = wrappedRequest.getBody();
+
+            String payload =
+                    timestamp
+                            + wrappedRequest.getMethod()
+                            + wrappedRequest.getRequestURI()
+                            + body;
+
+            String serverSignature =
+                    signatureService.generateSignature(payload, secretKey);
+
+            boolean validSignature =
+                    MessageDigest.isEqual(
+                            serverSignature.getBytes(),
+                            clientSignature.getBytes()
+                    );
+
+            if (!validSignature) {
+                unauthorized(response, "Invalid signature");
+                return;
+            }
+
+            String tenantId = apiKey.getProject().getTenantId();
+            Long projectId = apiKey.getProject().getId();
+
+            TenantContext.setTenantId(tenantId);
+            RequestContext.setProjectId(projectId);
+
+            log.info("API request authenticated | tenant={} projectId={}",
+                    tenantId, projectId);
+
+            try {
+                filterChain.doFilter(wrappedRequest, response);
+            } finally {
+                TenantContext.clear();
+                RequestContext.clear();
+            }
+
+        } catch (Exception ex) {
+
+            log.error("API authentication failed", ex);
+
+            unauthorized(response, "Authentication failed");
         }
+    }
+
+    private void unauthorized(HttpServletResponse response, String message)
+            throws IOException {
+
+        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        response.getWriter().write(message);
     }
 }
