@@ -1,3 +1,4 @@
+
 package com.subscriptionBilling.shopcardd.security;
 
 import com.subscriptionBilling.shopcardd.Model.core.ApiKey;
@@ -14,6 +15,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -21,6 +24,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.Optional;
 
 @Slf4j
@@ -55,7 +59,12 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
         try {
 
+            log.info("------ API AUTH START ------");
+
             String authHeader = wrappedRequest.getHeader("Authorization");
+            String appId = wrappedRequest.getHeader("X-App-Id");
+            String timestamp = wrappedRequest.getHeader("X-Timestamp");
+            String clientSignature = wrappedRequest.getHeader("X-Signature");
 
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
                 unauthorized(response, "Missing API key");
@@ -63,10 +72,6 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             }
 
             String apiKeyValue = authHeader.substring(7);
-
-            String appId = wrappedRequest.getHeader("X-App-Id");
-            String timestamp = wrappedRequest.getHeader("X-Timestamp");
-            String clientSignature = wrappedRequest.getHeader("X-Signature");
 
             if (appId == null || timestamp == null || clientSignature == null) {
                 unauthorized(response, "Missing security headers");
@@ -77,7 +82,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                     apiKeyRepository.findByAppIdAndActiveTrue(appId);
 
             if (apiKeyOpt.isEmpty()) {
-                unauthorized(response, "Invalid appId");
+                unauthorized(response, "Invalid AppId");
                 return;
             }
 
@@ -88,6 +93,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            log.info("API Key validated");
+
             long requestTime = Long.parseLong(timestamp);
             long currentTime = Instant.now().getEpochSecond();
 
@@ -95,6 +102,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 unauthorized(response, "Timestamp expired");
                 return;
             }
+
+            log.info("Timestamp validated");
 
             String secretKey =
                     encryptionService.decrypt(apiKey.getSecretKeyEncrypted());
@@ -121,14 +130,25 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            log.info("Signature verified successfully");
+
+            // SPRING SECURITY AUTHENTICATION SET
+            UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(
+                            apiKey.getAppId(),
+                            null,
+                            Collections.emptyList()
+                    );
+
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
             String tenantId = apiKey.getProject().getTenantId();
             Long projectId = apiKey.getProject().getId();
 
             TenantContext.setTenantId(tenantId);
             RequestContext.setProjectId(projectId);
 
-            log.info("API request authenticated | tenant={} projectId={}",
-                    tenantId, projectId);
+            log.info("Authenticated tenant={} projectId={}", tenantId, projectId);
 
             try {
                 filterChain.doFilter(wrappedRequest, response);
@@ -152,3 +172,4 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         response.getWriter().write(message);
     }
 }
+
