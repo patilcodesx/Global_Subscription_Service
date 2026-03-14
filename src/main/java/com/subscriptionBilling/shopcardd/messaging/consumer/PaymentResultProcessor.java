@@ -11,6 +11,7 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
@@ -21,14 +22,23 @@ public class PaymentResultProcessor {
     private final ProjectRepository projectRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
 
+    @Transactional 
     @CircuitBreaker(name = "paymentConsumer", fallbackMethod = "consumerFallback")
     public void processPaymentResult(PaymentResultEvent event) {
 
         String tenantId =
                 projectRepository.findTenantIdByProjectId(event.getProjectId());
 
+       // null check 
+        if (tenantId == null) {
+            log.error("❌ Invalid projectId received. projectId={} does not exist.",
+                    event.getProjectId());
+            return;
+        }
+
         TenantContext.setTenantId(tenantId);
 
+    try{
         log.info("📥 Processing payment result subscriptionId={}, status={}",
                 event.getSubscriptionId(), event.getStatus());
 
@@ -67,7 +77,11 @@ public class PaymentResultProcessor {
             );
         }
     }
+    finally {
+        TenantContext.clear(); // always clears after processing
+    }
 
+    }
     // 🔥 Fallback method
     public void consumerFallback(PaymentResultEvent event, Exception ex)  {
 
