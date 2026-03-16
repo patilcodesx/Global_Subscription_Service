@@ -107,4 +107,31 @@ public class GlobalExceptionHandler {
                         "Something went wrong. Please try again later."
                 ));
     }
+
+
+    /**
+ * 7️⃣ Business rule violations (service layer)
+ * Example: Free trial price mismatch, invalid password, plan name exists
+ */
+@ExceptionHandler(IllegalArgumentException.class)
+public ResponseEntity<Map<String, String>> handleIllegalArgument(
+        IllegalArgumentException ex) {
+
+    return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(Map.of("error", ex.getMessage()));
+}
+
+/**
+ * 8️⃣ State violations (service layer)
+ * Example: PLAN_NOT_FOUND, SUBSCRIPTION_ALREADY_ACTIVE, FREE_TRIAL_ALREADY_USED
+ */
+@ExceptionHandler(IllegalStateException.class)
+public ResponseEntity<Map<String, String>> handleIllegalState(
+        IllegalStateException ex) {
+
+    return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(Map.of("error", ex.getMessage()));
+}
 }
