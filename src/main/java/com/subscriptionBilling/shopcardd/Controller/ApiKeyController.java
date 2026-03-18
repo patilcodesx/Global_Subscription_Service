@@ -8,7 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-
+import com.subscriptionBilling.shopcardd.Dtos.response.ApiCredentialsResponse;
 import java.util.Map;
 
 @RestController
@@ -33,11 +33,20 @@ public class ApiKeyController {
             throw new IllegalArgumentException("Invalid credentials");
         }
 
-        String newApiKey = apiKeyService.rotateApiKey(project);
+        // String newApiKey = apiKeyService.rotateApiKey(project);
 
-        return Map.of(
-                "message", "API key rotated successfully",
-                "apiKey", newApiKey
-        );
+        // return Map.of(
+        //         "message", "API key rotated successfully",
+        //         "apiKey", newApiKey
+        // );
+
+        ApiCredentialsResponse credentials = apiKeyService.rotateApiKey(project);
+
+return Map.of(
+        "message", "API key rotated successfully",
+        "apiKey", credentials.getApiKey(),
+        "appId", credentials.getAppId(),
+        "secretKey", credentials.getSecretKey()
+);
     }
 }
