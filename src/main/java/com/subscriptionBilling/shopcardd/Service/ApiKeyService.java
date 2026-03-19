@@ -52,7 +52,43 @@ public class ApiKeyService {
         return response;
     }
 
-    public String rotateApiKey(Project project) {
+   // public String rotateApiKey(Project project) {
+//    public String rotateApiKey(Project project) {
+
+//         log.info("Rotating API key for projectId={}", project.getId());
+
+//         // deactivate old key
+//         apiKeyRepository
+//                 .findByProjectAndActiveTrue(project)
+//                 .ifPresent(oldKey -> {
+//                     oldKey.setActive(false);
+//                     apiKeyRepository.save(oldKey);
+//                 });
+
+//         // generate new api key
+//         String newApiKey = generateApiKey();
+
+//         ApiKey newKey = new ApiKey();
+
+//         newKey.setActive(true);
+//         newKey.setProject(project);
+//         newKey.setKeyHash(passwordEncoder.encode(newApiKey));
+
+//         // reuse existing appId & secretKey if needed
+//         newKey.setAppId("app_" + UUID.randomUUID().toString().substring(0,10));
+
+//         String secretKey = generateSecretKey();
+//         newKey.setSecretKeyEncrypted(
+//                 encryptionService.encrypt(secretKey)
+//         );
+
+//         apiKeyRepository.save(newKey);
+
+//         return newApiKey;
+//     }
+
+
+public ApiCredentialsResponse rotateApiKey(Project project) {
 
         log.info("Rotating API key for projectId={}", project.getId());
 
@@ -64,28 +100,30 @@ public class ApiKeyService {
                     apiKeyRepository.save(oldKey);
                 });
 
-        // generate new api key
+        // generate new credentials
         String newApiKey = generateApiKey();
+        String newAppId = generateAppId();
+        String newSecretKey = generateSecretKey();
 
         ApiKey newKey = new ApiKey();
-
         newKey.setActive(true);
         newKey.setProject(project);
         newKey.setKeyHash(passwordEncoder.encode(newApiKey));
-
-        // reuse existing appId & secretKey if needed
-        newKey.setAppId("app_" + UUID.randomUUID().toString().substring(0,10));
-
-        String secretKey = generateSecretKey();
-        newKey.setSecretKeyEncrypted(
-                encryptionService.encrypt(secretKey)
-        );
+        newKey.setAppId(newAppId);
+        newKey.setSecretKeyEncrypted(encryptionService.encrypt(newSecretKey));
 
         apiKeyRepository.save(newKey);
 
-        return newApiKey;
-    }
+        log.info("API key rotated successfully for projectId={}", project.getId());
 
+        // ← FIXED: return all 3 credentials
+        ApiCredentialsResponse response = new ApiCredentialsResponse();
+        response.setApiKey(newApiKey);
+        response.setAppId(newAppId);
+        response.setSecretKey(newSecretKey);
+
+        return response;
+    }
 
     private String generateApiKey() {
         return "sk_" + UUID.randomUUID()

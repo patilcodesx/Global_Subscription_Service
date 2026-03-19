@@ -25,6 +25,8 @@ public class ApiKey extends BaseEntity {
 
     private boolean active;
 
-    @OneToOne
+    //@OneToOne
+    @ManyToOne
+    @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 }
